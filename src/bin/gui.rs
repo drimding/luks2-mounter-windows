@@ -11,15 +11,13 @@ use std::process::Command;
 mod language;
 #[path = "../launcher.rs"]
 mod launcher;
-#[path = "../winfsp_dll.rs"]
-mod winfsp_dll;
+#[path = "../system.rs"]
+mod system;
 
 use language::Language;
 
-const LAUNCHCTL: &str = r"C:\Program Files (x86)\WinFsp\bin\launchctl-x64.exe";
 const SERVICE_CLASS: &str = "Luks2Winfsp";
 const INSTANCE: &str = "usbdrive";
-const SERVICE_LOG: &str = r"C:\ProgramData\luks2-winfsp-service.log";
 /// Only a build without the `write` feature mounts read-only.
 const WRITABLE: bool = cfg!(feature = "write");
 const CLEAN_UNMOUNT: &str = "Unmounted cleanly.";
@@ -86,6 +84,12 @@ fn list_usb_disks() -> Vec<UsbDisk> {
         .collect()
 }
 
+/// Runs a WinFsp launcher command on our instance.
+fn launchctl(command: &str) -> Result<std::process::Output, String> {
+    let program = system::winfsp_file("launchctl-x64.exe").ok_or("WinFsp is not installed")?;
+    Command::new(program).args([command, SERVICE_CLASS, INSTANCE]).output().map_err(|e| e.to_string())
+}
+
 // launchctl always exits 0 — success/failure is only reported as "OK"/"KO ..."
 // text on stdout, so that's what must be checked, not the process exit code.
 fn check_launchctl_output(output: &std::process::Output) -> Result<(), String> {
@@ -108,7 +112,7 @@ fn mountpoint_is_live(mountpoint: &str) -> bool {
 
 /// The service has no other way to say what went wrong.
 fn last_log_line() -> String {
-    let log = std::fs::read(SERVICE_LOG).unwrap_or_default();
+    let log = std::fs::read(system::service_log()).unwrap_or_default();
     String::from_utf8_lossy(&log).lines().last().unwrap_or_default().to_string()
 }
 
@@ -152,7 +156,7 @@ struct RunningMount {
 }
 
 fn running_mount() -> Option<RunningMount> {
-    let output = Command::new(LAUNCHCTL).args(["info", SERVICE_CLASS, INSTANCE]).output().ok()?;
+    let output = launchctl("info").ok()?;
     check_launchctl_output(&output).ok()?;
     Some(parse_running_mount(&String::from_utf8_lossy(&output.stdout)))
 }
@@ -192,8 +196,7 @@ fn disk_label(d: &UsbDisk, language: Language) -> String {
 }
 
 fn unmount() -> Result<(), String> {
-    let output =
-        Command::new(LAUNCHCTL).args(["stop", SERVICE_CLASS, INSTANCE]).output().map_err(|e| e.to_string())?;
+    let output = launchctl("stop")?;
     check_launchctl_output(&output)
 }
 
@@ -603,6 +606,8 @@ Luks2Winfsp usbdrive
     #[test]
     #[ignore]
     fn launcher_starts_the_service() {
+        // Its answer is that nothing is mounted, but the program must be found.
+        assert!(!launchctl("info").unwrap().stdout.is_empty());
         let image = std::env::var("LUKS_IMAGE").unwrap();
         launcher::start_with_secret(SERVICE_CLASS, "ci", &[&image, "V:,rw"], "test").unwrap();
     }

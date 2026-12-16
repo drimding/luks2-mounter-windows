@@ -7,19 +7,18 @@ mod rwfs;
 #[cfg(feature = "write")]
 #[allow(dead_code)]
 mod rwhost;
+mod system;
 mod testfs;
-mod winfsp_dll;
 
 use winfsp::host::{FileSystemHost, FineGuard, VolumeParams};
 
 /// Service-launched instances have no visible console, so this is the only
 /// way to see what actually happened — appends to a fixed path since we don't
 /// control the launcher's working directory.
-const LOG_PATH: &str = r"C:\ProgramData\luks2-winfsp-service.log";
-
 fn log_line(msg: &str) {
     use std::io::Write;
-    match std::fs::OpenOptions::new().create(true).append(true).open(LOG_PATH) {
+    let path = system::service_log();
+    match std::fs::OpenOptions::new().create(true).append(true).open(&path) {
         Ok(mut f) => {
             let _ = writeln!(f, "{msg}");
         }
@@ -27,8 +26,8 @@ fn log_line(msg: &str) {
             // Surface write failures too (e.g. Controlled Folder Access) instead
             // of silently producing no log at all.
             let _ = std::fs::write(
-                format!("{LOG_PATH}.write-failed-{}", std::process::id()),
-                format!("could not open {LOG_PATH}: {e}\nmessage: {msg}"),
+                format!("{}.write-failed-{}", path.display(), std::process::id()),
+                format!("could not open {}: {e}\nmessage: {msg}", path.display()),
             );
         }
     }
@@ -39,7 +38,7 @@ fn log_line(msg: &str) {
 /// only the usual DLL directories, which do not include WinFsp's.
 fn init_winfsp() -> winfsp::Result<winfsp::FspInit> {
     // A failure shows up in `winfsp_init`.
-    let _ = winfsp_dll::load();
+    let _ = system::load_winfsp();
     winfsp::winfsp_init()
 }
 

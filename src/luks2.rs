@@ -24,7 +24,6 @@ pub struct Keyslot {
     pub af_stripes: usize,
     pub af_hash: String,
     pub area_offset: u64,
-    pub area_length: u64,
     pub digest_id: String,
 }
 
@@ -171,7 +170,6 @@ pub fn parse_header(doc: &serde_json::Value) -> Result<Header, Luks2Error> {
             af_stripes: u(af, "stripes")? as usize,
             af_hash: s(af, "hash")?,
             area_offset: u_str(area, "offset")?,
-            area_length: u_str(area, "size")?,
             digest_id,
         });
     }

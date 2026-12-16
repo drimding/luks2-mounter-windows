@@ -1,5 +1,7 @@
 fn main() {
-    winfsp::build::winfsp_link_delayload();
+    // Only the service links to the WinFsp DLL, whose place is known at run time.
+    println!("cargo:rustc-link-lib=dylib=delayimp");
+    println!("cargo:rustc-link-arg-bin=luks2-winfsp=/DELAYLOAD:winfsp-x64.dll");
     // The icon, and the version details in the properties of both programs.
     winresource::WindowsResource::new()
         .set_icon("assets/icon.ico")

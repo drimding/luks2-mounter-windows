@@ -1,6 +1,6 @@
 [package]
 name = "luks2-winfsp"
-version = "0.1.0"
+version = "0.1.1"
 edition = "2024"
 authors = ["Serhii Viontsek"]
 description = "Mounts LUKS2-encrypted ext4 USB disks on Windows as a drive letter"
@@ -33,4 +33,3 @@ xts-mode = "0.6.0"
 [build-dependencies]
 cc = { version = "1", optional = true }
 winresource = "0.1"
-winfsp = "0.13.1"

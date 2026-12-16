@@ -1,7 +1,7 @@
 //! Starts a service through the WinFsp launcher without a helper process, so that
 //! the passphrase never appears on a command line.
 
-use crate::winfsp_dll;
+use crate::system;
 use windows::Win32::System::LibraryLoader::GetProcAddress;
 use windows::core::s;
 
@@ -22,7 +22,7 @@ pub fn start_with_secret(class: &str, instance: &str, args: &[&str], secret: &st
     let strings = args.iter().chain([&secret]).map(|s| wide(s)).collect::<Result<Vec<_>, _>>()?;
     let argv: Vec<*const u16> = strings.iter().map(|s| s.as_ptr()).collect();
 
-    let dll = winfsp_dll::load().ok_or("WinFsp is not installed")?;
+    let dll = system::load_winfsp().ok_or("WinFsp is not installed")?;
     // SAFETY: `dll` stays loaded for good.
     let start = unsafe { GetProcAddress(dll, s!("FspLaunchStart")) }.ok_or("this WinFsp version is not supported")?;
     // SAFETY: the type repeats the declaration in `launch.h`. x64 has only one

@@ -5,10 +5,7 @@ pub const EXT4_MAGIC: u16 = 0xEF53;
 pub const EXTENT_MAGIC: u16 = 0xF30A;
 
 pub const S_IFDIR: u16 = 0x4000;
-pub const S_IFREG: u16 = 0x8000;
 pub const S_IFMT: u16 = 0xF000;
-
-pub const EXT4_EXTENTS_FL: u32 = 0x80000;
 
 pub const INCOMPAT_FILETYPE: u32 = 0x2;
 pub const INCOMPAT_EXTENTS: u32 = 0x40;
@@ -135,9 +132,6 @@ pub struct Inode {
 impl Inode {
     pub fn is_dir(&self) -> bool {
         (self.mode & S_IFMT) == S_IFDIR
-    }
-    pub fn is_regular(&self) -> bool {
-        (self.mode & S_IFMT) == S_IFREG
     }
 }
 
@@ -432,12 +426,10 @@ mod tests {
     #[test]
     fn parse_inode_regular_file() {
         let mut raw = vec![0u8; 256];
-        raw[0..2].copy_from_slice(&(S_IFREG | 0o644).to_le_bytes());
+        raw[0..2].copy_from_slice(&0o100644u16.to_le_bytes());
         raw[4..8].copy_from_slice(&0xAABBCCDDu32.to_le_bytes());
-        raw[32..36].copy_from_slice(&EXT4_EXTENTS_FL.to_le_bytes());
         raw[108..112].copy_from_slice(&0x1u32.to_le_bytes());
         let inode = parse_inode(&raw);
-        assert!(inode.is_regular());
         assert!(!inode.is_dir());
         assert_eq!(inode.size, (0x1u64 << 32) | 0xAABBCCDD);
     }
