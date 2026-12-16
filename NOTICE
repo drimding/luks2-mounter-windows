@@ -1,0 +1,38 @@
+LUKS2 Mounter for Windows
+Copyright (C) 2026 Serhii Viontsek
+https://github.com/drimding/luks2-mounter-windows
+
+This program is free software: you can redistribute it and/or modify it under
+the terms of the GNU General Public License as published by the Free Software
+Foundation, either version 3 of the License, or (at your option) any later
+version (see LICENSE).
+
+This program is distributed in the hope that it will be useful, but WITHOUT ANY
+WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A
+PARTICULAR PURPOSE.
+
+Additional term under section 7(b) of the GNU General Public License, version 3:
+copies and modified versions must preserve the following author attribution,
+including its link, in this file and in the Appropriate Legal Notices that the
+program displays:
+
+    LUKS2 Mounter for Windows by Serhii Viontsek
+    https://github.com/drimding/luks2-mounter-windows
+
+This additional term covers only the material written for LUKS2 Mounter for Windows. It
+does not apply to the third-party components below.
+
+Third-party components, which remain under their own copyright and licences:
+
+* WinFsp - Windows File System Proxy, Copyright (C) Bill Zissimopoulos
+  https://github.com/winfsp/winfsp (GPL-3.0 with a FLOSS exception)
+  The installer contains its unmodified official release.
+* lwext4, Copyright (C) Grzegorz Kostka, Kaho Ng and others
+  https://github.com/gkostka/lwext4 (BSD and GPL-2.0-or-later)
+  One function is rewritten: see vendor/lwext4/UPSTREAM in the source code.
+* The Rust standard library and the Rust crates listed in Cargo.lock.
+
+The installed program comes with their licence texts in THIRD-PARTY-LICENSES.txt
+and RUST-LICENSES.html. The source code of each release is at
+https://github.com/drimding/luks2-mounter-windows/releases, that of WinFsp at
+https://github.com/winfsp/winfsp/releases.

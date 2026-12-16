@@ -1,0 +1,92 @@
+name: Build
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: pwsh
+
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check that the tag matches the version
+        if: startsWith(github.ref, 'refs/tags/v')
+        run: |
+          $version = (Select-String Cargo.toml -Pattern '^version = "(.+)"' | Select-Object -First 1).Matches[0].Groups[1].Value
+          if ("v$version" -ne $env:GITHUB_REF_NAME) { throw "Tag $env:GITHUB_REF_NAME does not match version $version" }
+
+      - name: Install Inno Setup
+        run: |
+          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          if (-not (Test-Path $iscc)) { choco install innosetup --yes --no-progress }
+          if (-not (Test-Path $iscc)) { throw 'Inno Setup is missing' }
+
+      - name: Build the installer
+        run: .\installer\build.ps1
+
+      # From here on the installer itself is on trial: the runner has no WinFsp.
+      - name: Install
+        run: .\installer\ci-test.ps1 install
+
+      - name: Install e2fsprogs
+        run: |
+          Invoke-WebRequest https://cygwin.com/setup-x86_64.exe -OutFile $env:RUNNER_TEMP\cygwin-setup.exe
+          if ((Get-AuthenticodeSignature $env:RUNNER_TEMP\cygwin-setup.exe).Status -ne 'Valid') { throw 'Bad Cygwin signature' }
+          $options = '--quiet-mode --no-admin --no-shortcuts --only-site --site https://mirrors.kernel.org/sourceware/cygwin/ --root C:\cyg --local-package-dir C:\cyg-packages --packages e2fsprogs'
+          Start-Process $env:RUNNER_TEMP\cygwin-setup.exe $options -Wait
+          if (-not (Test-Path C:\cyg\usr\sbin\mke2fs.exe)) { throw 'e2fsprogs is missing' }
+          'E2FS_DIR=C:\cyg\usr\sbin' >> $env:GITHUB_ENV
+          'C:\cyg\bin' >> $env:GITHUB_PATH
+
+      - name: Test
+        run: cargo test --release --locked --target-dir target\installer -- --test-threads=1
+        env:
+          CUTS: 60
+
+      - name: Mount an encrypted image with the installed program
+        run: .\installer\ci-test.ps1 mount
+
+      - name: Uninstall
+        run: .\installer\ci-test.ps1 uninstall
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: LUKS2-Mounter-Setup
+          path: installer/output/*
+          if-no-files-found: error
+
+  release:
+    needs: build
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: LUKS2-Mounter-Setup
+      - name: Publish the release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          {
+            echo "Download **LUKS2-Mounter-Setup.exe** below and run it (64-bit Windows 10 or 11)."
+            echo
+            echo "SHA-256: \`$(cut -d' ' -f1 LUKS2-Mounter-Setup.exe.sha256)\`"
+          } > notes.md
+          gh release create "$GITHUB_REF_NAME" LUKS2-Mounter-Setup.exe LUKS2-Mounter-Setup.exe.sha256 \
+            --verify-tag --title "LUKS2 Mounter for Windows ${GITHUB_REF_NAME#v}" --notes-file notes.md --generate-notes

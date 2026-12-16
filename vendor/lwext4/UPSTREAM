@@ -1,0 +1,6 @@
+Source: https://github.com/gkostka/lwext4
+Commit: b2d8fe025940cf4091fc40334aedd64d56034cdc
+Licence: GPL-2.0-or-later as a whole (ext4_extent.c, ext4_xattr.c), other files BSD-3-Clause
+Only src/, include/ and LICENSE are vendored. One change, made in December 2026:
+ext2_half_md4() in src/ext4_hash.c is rewritten, because the original was derived
+from RSA's MD4 code, whose licence terms are often considered incompatible with the GPL.
